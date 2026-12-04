@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         scroll.setBackgroundColor(ui.bg);
         root.removeAllViews();
         // spaziatura del kit: 16 ai lati, 12 tra le card
-        root.setPadding(ui.dp(16), ui.dp(20), ui.dp(16), ui.dp(32));
+        root.setPadding(ui.dp(16), ui.dp(24), ui.dp(16), ui.dp(32));
         root.setDividerDrawable(spacer(12));
         root.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
 
@@ -147,12 +147,12 @@ public class MainActivity extends Activity {
     private void buildHeader() {
         LinearLayout row = ui.row(12);
         FrameLayout tile = new FrameLayout(this);
-        tile.setBackground(ui.rect(ui.fill, 0, 8));
-        ImageView ic = ui.image(R.drawable.ic_shield, ui.onFill, 22);
+        tile.setBackground(ui.mark(12));
+        ImageView ic = ui.image(R.drawable.ic_shield, ui.a.onSolid, 22);
         tile.addView(ic, new FrameLayout.LayoutParams(ui.dp(22), ui.dp(22), Gravity.CENTER));
         row.addView(tile, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
         LinearLayout titles = ui.column(2);
-        titles.addView(ui.text("Tunnel WireGuard automatico", 13, ui.text2, ui.regular));
+        titles.addView(ui.text("Tunnel WireGuard automatico", 14, ui.text2, ui.regular));
         titles.addView(ui.title("WG Switch"));
         row.addView(titles, weighted());
         root.addView(row);
@@ -306,9 +306,9 @@ public class MainActivity extends Activity {
 
     private void buildKillSwitch() {
         section("Kill switch di emergenza");
-        hint("Se il gateway non risponde per il tempo impostato mentre il tunnel è acceso, il tunnel va in pausa: "
-                + "resta spento, sopra a tutte le regole, finché non lo riattivi o il ricontrollo automatico vede "
-                + "di nuovo il gateway. Lascia vuoto il gateway per disattivarlo.");
+        hint("Se l'host controllato non risponde per il tempo impostato mentre il tunnel è acceso, il tunnel va in "
+                + "pausa: resta spento, sopra a tutte le regole, finché non lo riattivi o il ricontrollo automatico lo "
+                + "vede di nuovo. Lascia vuoto il campo per disattivarlo.");
         long tripped = prefs.ksTripped();
         if (tripped != 0 && !prefs.ksHost().isEmpty()) {
             String since = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.ITALY).format(new java.util.Date(tripped));
@@ -316,7 +316,9 @@ public class MainActivity extends Activity {
             String nextText = next != 0 ? "Prossimo ricontrollo automatico: "
                     + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY).format(new java.util.Date(next)) + "."
                     : "Ricontrollo automatico disattivato: riattivalo a mano.";
-            cur.addView(ui.callout("Tunnel in pausa dal " + since, "Il gateway non rispondeva. " + nextText));
+            cur.addView(ui.callout("Tunnel in pausa dal " + since, (prefs.ksViaTunnel()
+                    ? "L'host interno non rispondeva. Al ricontrollo il tunnel si riaccende per la prova. "
+                    : "Il gateway non rispondeva. ") + nextText));
             buttons(ui.button(Ui.PRIMARY, "Riattiva tunnel", R.drawable.ic_power, new View.OnClickListener() { @Override public void onClick(View v) {
                 startService(new Intent(MainActivity.this, SwitchService.class).setAction(SwitchService.ACTION_KS_RESUME));
                 toast("Tunnel riattivato");
@@ -324,7 +326,14 @@ public class MainActivity extends Activity {
         }
         final EditText host = ui.field(prefs.ksHost(), "es. vpn.miodominio.it o 203.0.113.10");
         host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        cur.addView(ui.labeled("Gateway (FQDN o IP pubblico)", host, null));
+        cur.addView(ui.labeled("Host da controllare", host,
+                "Il gateway (FQDN o IP pubblico) oppure un host interno come il DNS locale (es. 192.168.1.1)."));
+        final boolean[] via = {prefs.ksViaTunnel()};
+        cur.addView(ui.toggle("Host raggiungibile solo dal tunnel (es. DNS locale)", via[0],
+                new CompoundButton.OnCheckedChangeListener() { @Override public void onCheckedChanged(CompoundButton b, boolean on) { via[0] = on; }}));
+        hint("Acceso: i controlli si fanno dentro il tunnel e, durante la pausa, il ricontrollo riaccende il tunnel "
+                + "per provare (3 tentativi), poi lo rispegne se l'host non risponde. Spento: il gateway pubblico si "
+                + "controlla dalla rete normale, anche a tunnel spento.");
         final EditText port = ui.field(prefs.ksPort() > 0 ? String.valueOf(prefs.ksPort()) : "", "vuota = ping");
         port.setInputType(InputType.TYPE_CLASS_NUMBER);
         cur.addView(ui.labeled("Porta TCP (facoltativa)", port,
@@ -349,12 +358,12 @@ public class MainActivity extends Activity {
                         int pv = p.isEmpty() ? 0 : Integer.parseInt(p);
                         if (pv < 0 || pv > 65535) throw new NumberFormatException();
                         prefs.setKillSwitch(clean, pv, Integer.parseInt(timeout.getText().toString().trim()),
-                                Integer.parseInt(recheck.getText().toString().trim()));
+                                Integer.parseInt(recheck.getText().toString().trim()), via[0]);
                     } catch (NumberFormatException e) {
                         toast("Numero non valido");
                         return;
                     }
-                    prefs.log(clean.isEmpty() ? "Kill switch disattivato" : "Kill switch: gateway " + clean
+                    prefs.log(clean.isEmpty() ? "Kill switch disattivato" : "Kill switch: " + (via[0] ? "host interno " : "gateway ") + clean
                             + (prefs.ksPort() > 0 ? ", porta " + prefs.ksPort() : ", ping") + ", pausa dopo "
                             + prefs.ksTimeoutSec() + " s, ricontrollo "
                             + (prefs.ksRecheckMin() > 0 ? "ogni " + Health.minutes(prefs.ksRecheckMin()) : "solo manuale"));
@@ -382,7 +391,7 @@ public class MainActivity extends Activity {
                     final int fp = pv;
                     toast("Controllo " + h + "…");
                     new Thread(new Runnable() { @Override public void run() {
-                        final Gateway.Result r = Gateway.check(getApplicationContext(), h, fp);
+                        final Gateway.Result r = Gateway.check(getApplicationContext(), h, fp, via[0]);
                         runOnUiThread(new Runnable() { @Override public void run() {
                             prefs.log("Prova kill switch: " + h + " " + (r.ok ? "raggiungibile" : "NON raggiungibile") + " (" + r.detail + ")");
                             toast(r.ok ? "Raggiungibile: " + r.detail : "Non raggiungibile: " + r.detail);
@@ -496,16 +505,17 @@ public class MainActivity extends Activity {
             }}));
         }
         cur.addView(picker);
-        hint("Chiaro o scuro segue il tema del telefono.");
+        Ui.Accent cur0 = Ui.accent(prefs.accent());
+        hint("Attivo: " + cur0.name + " " + cur0.hex() + ". Chiaro o scuro segue il tema del telefono.");
         cur.addView(ui.toggle("Notifica minimizzata (niente icona in barra)", prefs.minimizedNotification(), new CompoundButton.OnCheckedChangeListener() { @Override public void onCheckedChanged(CompoundButton b, boolean on) { prefs.setMinimizedNotification(on); }}));
     }
 
     private void buildLog() {
         section("Registro eventi");
-        logView = ui.text("", 12, ui.text, ui.regular);
+        logView = ui.text("", 12, ui.text, ui.mono);
         logView.setLineSpacing(0, 1.5f);
         logView.setTextIsSelectable(true);
-        logView.setBackground(ui.rect(ui.dark ? ui.bg : ui.raised, ui.border, 8));
+        logView.setBackground(ui.rect(ui.raised, ui.border, 14));
         logView.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         cur.addView(logView);
         buttons(ui.button(Ui.DANGER, "Svuota registro", R.drawable.ic_trash, new View.OnClickListener() { @Override public void onClick(View v) { prefs.clearLog(); }}));

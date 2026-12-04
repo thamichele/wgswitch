@@ -30,6 +30,16 @@ il gateway ogni 5-30 secondi; se non risponde per il tempo impostato (e almeno 3
 in pausa: resta spento sopra a tutte le regole finché non tocchi "Riattiva tunnel" (app o notifica) oppure il
 ricontrollo automatico vede di nuovo il gateway. Senza internet sul telefono i controlli non contano.
 
+Al posto del gateway puoi controllare un host interno raggiungibile solo dal tunnel, come il DNS locale: attiva
+"Host raggiungibile solo dal tunnel" (proposto da solo per IP privati e nomi .lan/.local). In quel caso i controlli
+passano dentro il tunnel e, durante la pausa, il ricontrollo riaccende il tunnel, fa 3 tentativi e lo rispegne se
+l'host non risponde (se è attiva un'eccezione, come il WiFi di casa, il ricontrollo viene rimandato).
+
+## Riallineamento
+Ogni 30 secondi (e a ogni controllo periodico del sistema) l'app confronta lo stato reale della VPN con quello
+voluto: se WireGuard non ha eseguito un comando o il tunnel è stato riacceso da fuori, reinvia il comando, con
+attese crescenti fino a 10 minuti se WireGuard continua a non rispondere.
+
 ## Build
 `build.sh` compila senza Gradle (aapt2, javac, dx, apksigner); GitHub Actions lo usa per verificare ogni push con
 una chiave di prova. La chiave di firma vera e la sua password non sono nel repository: servono per
@@ -45,8 +55,8 @@ pubblicare gli aggiornamenti, che Android accetta solo se firmati con la stessa 
 
 ## Design
 L'interfaccia segue il kit "Arancio UI" (artifact "UI per le mie app": https://claude.ai/artifact/Pqg5G8jAoK6BCu9pQUUJmi):
-grigi caldi, tema chiaro e scuro secondo il telefono, colore principale a scelta tra i sei della sezione
-"Modalità colori" (Aspetto e notifiche), font JetBrains Mono (licenza SIL OFL 1.1, vedi `LICENSES/`).
+marca #fe4c10 (arancio) o una delle cinque alternative (Aspetto e notifiche), grigi caldi, tema chiaro e scuro
+secondo il telefono, font di sistema, regole in `direttive-ui.md` dell'artifact.
 Token e componenti sono in `Ui.java`: quando l'artifact cambia, aggiorna prima lì.
 
 ## Verifica integrità

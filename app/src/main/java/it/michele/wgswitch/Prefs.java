@@ -29,6 +29,8 @@ final class Prefs {
     static final String KEY_KS_PORT = "ks_port";
     static final String KEY_KS_TIMEOUT = "ks_timeout";
     static final String KEY_KS_RECHECK = "ks_recheck";
+    /** true = l'host si raggiunge solo dentro il tunnel (es. DNS locale): i controlli si fanno a tunnel acceso. */
+    static final String KEY_KS_VIA_TUNNEL = "ks_via_tunnel";
     /** Momento in cui il kill switch ha messo in pausa il tunnel (0 = non in pausa). */
     static final String KEY_KS_TRIPPED = "ks_tripped";
     static final String KEY_KS_NEXT = "ks_next";
@@ -95,8 +97,15 @@ final class Prefs {
     /** Minuti tra un ricontrollo automatico e l'altro mentre il tunnel è in pausa; 0 = solo a mano. */
     int ksRecheckMin() { return sp.getInt(KEY_KS_RECHECK, 60); }
 
-    void setKillSwitch(String host, int port, int timeoutSec, int recheckMin) {
+    /** Se non è mai stato scelto, si deduce dall'host (IP privato o nome locale = interno). */
+    boolean ksViaTunnel() {
+        if (sp.contains(KEY_KS_VIA_TUNNEL)) return sp.getBoolean(KEY_KS_VIA_TUNNEL, false);
+        return Gateway.looksInternal(ksHost());
+    }
+
+    void setKillSwitch(String host, int port, int timeoutSec, int recheckMin, boolean viaTunnel) {
         sp.edit().putString(KEY_KS_HOST, host == null ? "" : host.trim())
+                .putBoolean(KEY_KS_VIA_TUNNEL, viaTunnel)
                 .putInt(KEY_KS_PORT, Math.max(0, Math.min(port, 65535)))
                 .putInt(KEY_KS_TIMEOUT, Math.max(10, Math.min(timeoutSec, 3600)))
                 .putInt(KEY_KS_RECHECK, Math.max(0, Math.min(recheckMin, 1440)))

@@ -53,6 +53,13 @@ public class Watchdog extends JobService {
                 && c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
             prefs.log("Servizio trovato fermo (" + source + "): riavvio");
             restartFailed = !SwitchService.start(c, source);
+        } else if (SwitchService.running) {
+            // servizio vivo: controlla che la VPN sia davvero nello stato voluto (dopo il sonno della CPU i
+            // controlli a tempo del servizio possono essere rimasti fermi a lungo)
+            try {
+                c.startService(new android.content.Intent(c, SwitchService.class).setAction(SwitchService.ACTION_RECONCILE));
+            } catch (RuntimeException ignored) {
+            }
         }
         String summary = Health.summary(c);
         if (!summary.equals(prefs.lastHealth())) {
