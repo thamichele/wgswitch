@@ -48,6 +48,8 @@ public class SwitchService extends Service {
     static final String ACTION_REEVALUATE = "it.michele.wgswitch.REEVALUATE";
     /** Kill switch: riattiva il tunnel messo in pausa perché il gateway non rispondeva. */
     static final String ACTION_KS_RESUME = "it.michele.wgswitch.KS_RESUME";
+    /** Dal controllo periodico: verifica che lo stato reale della VPN sia quello voluto. */
+    static final String ACTION_RECONCILE = "it.michele.wgswitch.RECONCILE";
 
     private static final String CHANNEL = "status";
     private static final String CHANNEL_MIN = "status_min";
@@ -142,11 +144,14 @@ public class SwitchService extends Service {
                 setStatus(prefs.status());
                 return;
             }
-            if (Prefs.KEY_KS_HOST.equals(key) || Prefs.KEY_KS_PORT.equals(key) || Prefs.KEY_KS_TIMEOUT.equals(key)) {
+            if (Prefs.KEY_KS_HOST.equals(key) || Prefs.KEY_KS_PORT.equals(key) || Prefs.KEY_KS_TIMEOUT.equals(key)
+                    || Prefs.KEY_KS_VIA_TUNNEL.equals(key)) {
                 ksFailSince = 0;
                 ksFails = 0;
+                stopProbe();
             }
             if (Prefs.KEY_KS_TRIPPED.equals(key)) {
+                if (prefs.ksTripped() == 0) stopProbe();
                 notifiedText = null; // aggiorna i pulsanti della notifica
                 lastSent = null;
                 ksFailSince = 0;
@@ -178,6 +183,9 @@ public class SwitchService extends Service {
         } else if (intent != null && ACTION_REEVALUATE.equals(intent.getAction())) {
             lastSent = null;
             evaluate();
+        } else if (intent != null && ACTION_RECONCILE.equals(intent.getAction())) {
+            reconcileAt = 0; // controllo subito, senza aspettare l'attesa crescente
+            reconcile();
         }
         return START_STICKY;
     }
@@ -215,10 +223,17 @@ public class SwitchService extends Service {
                 ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
             @Override
             public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                // la VPN può riportare anche il trasporto WiFi della rete sotto: non è un WiFi vero
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return;
                 TransportInfo info = caps.getTransportInfo();
                 String ssid = info instanceof WifiInfo ? cleanSsid(((WifiInfo) info).getSSID()) : null;
                 boolean known = wifi.containsKey(network);
-                String old = wifi.put(network, ssid);
+                String old = wifi.get(network);
+                // Stessa connessione = stesso SSID. Samsung a volte manda aggiornamenti con il nome oscurato
+                // ("<unknown ssid>", es. app in background o posizione momentaneamente non disponibile): prima la
+                // regola si perdeva e il tunnel si riaccendeva sul WiFi di eccezione. Si tiene il nome già letto.
+                if (known && ssid == null && old != null) return;
+                wifi.put(network, ssid);
                 if (known && (ssid == null ? old == null : ssid.equals(old))) return;
                 if (ssid != null) prefs.log("WiFi connesso: " + ssid);
                 else prefs.log("WiFi connesso ma SSID non leggibile: controlla posizione e permessi");
@@ -330,6 +345,7 @@ public class SwitchService extends Service {
         if (!running) return;
         queryProfiles();
         queryCar();
+        reconcile();
         handler.postDelayed(this, PERIODIC_SYNC_MS);
     }};
 
@@ -483,6 +499,17 @@ public class SwitchService extends Service {
         if (killSwitchTripped()) {
             // La pausa di emergenza vince sulle regole automatiche finché non si riattiva.
             cancelPendingUp();
+            if (ksProbing) {
+                String exc = exceptionReason();
+                if (exc == null) {
+                    setStatus("Kill switch: ricontrollo a tunnel acceso");
+                    return;
+                }
+                // è arrivata un'eccezione (es. WiFi di casa): la prova si interrompe, il tunnel deve stare spento
+                prefs.log("Kill switch: ricontrollo interrotto (" + exc + ")");
+                stopProbe();
+                scheduleNextRecheck();
+            }
             send(false, "kill switch: gateway non raggiungibile");
             setStatus("Tunnel in pausa · gateway non raggiungibile");
             return;
@@ -533,6 +560,8 @@ public class SwitchService extends Service {
         permissionWarned = false;
         WireGuard.setTunnel(this, prefs.tunnel(), up);
         lastSent = up;
+        reconcileFails = 0;
+        reconcileAt = SystemClock.elapsedRealtime() + RECONCILE_MIN_MS;
         if (up) {
             // il tunnel appena acceso ha bisogno di qualche secondo: si ricomincia a contare da zero
             ksFailSince = 0;
@@ -572,6 +601,50 @@ public class SwitchService extends Service {
             }
         }};
         handler.postDelayed(pendingVerify, VERIFY_DELAY_S * 1000L);
+    }
+
+    // ---- Riallineamento ----
+
+    private static final long RECONCILE_MIN_MS = 30000;
+    private static final long RECONCILE_MAX_MS = 10 * 60000;
+    /** Tentativi di riallineamento consecutivi falliti: l'attesa tra uno e l'altro raddoppia (30 s → 10 min). */
+    private int reconcileFails;
+    private long reconcileAt;
+
+    /**
+     * Rete di sicurezza contro i blocchi: l'app ricordava solo l'ultimo comando inviato, e se WireGuard non lo
+     * eseguiva (in sospensione, comando perso) o il tunnel veniva riacceso da fuori, non lo reinviava più. Ogni
+     * 30 s si confronta lo stato reale della VPN con quello voluto e, se non coincidono, si reinvia il comando.
+     */
+    private void reconcile() {
+        if (!running || lastSent == null || pendingVerify != null || pendingUp != null) return;
+        if (prefs.paused() || prefs.tunnel().isEmpty()) return;
+        boolean vpn = Health.vpnActive(this);
+        if (vpn == lastSent) {
+            if (reconcileFails > 0) prefs.log("Riallineamento: ora la VPN risulta " + (vpn ? "accesa" : "spenta") + " come previsto");
+            reconcileFails = 0;
+            if (wireguardNotResponding) {
+                wireguardNotResponding = false;
+                Health.clearAlert(this);
+            }
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now < reconcileAt) return;
+        boolean up = lastSent;
+        String why = up ? (ksProbing ? "ricontrollo kill switch" : "nessuna eccezione attiva")
+                : killSwitchTripped() ? "kill switch" : String.valueOf(exceptionReason());
+        prefs.log("Riallineamento: la VPN risulta " + (vpn ? "accesa" : "spenta") + " ma dovrebbe essere "
+                + (up ? "accesa" : "spenta") + " (" + why + "), invio di nuovo il comando a WireGuard");
+        WireGuard.setTunnel(this, prefs.tunnel(), up);
+        reconcileFails++;
+        long wait = Math.min(RECONCILE_MAX_MS, RECONCILE_MIN_MS << Math.min(reconcileFails, 5));
+        reconcileAt = now + wait;
+        if (reconcileFails == 3) {
+            wireguardNotResponding = true;
+            Health.alert(this, "WireGuard non ha " + (up ? "acceso" : "spento") + " il tunnel dopo vari tentativi. "
+                    + "Controlla che l'app WireGuard non sia in sospensione (Batteria: Senza restrizioni).");
+        }
     }
 
     // ---- Kill switch di emergenza ----
@@ -614,8 +687,22 @@ public class SwitchService extends Service {
             return;
         }
         if (prefs.ksTripped() != 0) {
+            if (ksProbing) return;
             long next = prefs.ksNext();
-            if (prefs.ksRecheckMin() > 0 && next != 0 && System.currentTimeMillis() >= next) runKsCheck(host, true);
+            if (prefs.ksRecheckMin() > 0 && next != 0 && System.currentTimeMillis() >= next) {
+                if (!prefs.ksViaTunnel()) {
+                    runKsCheck(host, true); // gateway pubblico: si controlla a tunnel spento
+                } else {
+                    String exc = exceptionReason();
+                    if (exc != null) {
+                        // il tunnel deve restare spento comunque: niente prova, si riprova al prossimo giro
+                        prefs.setKsLast(now() + " · ricontrollo rimandato: eccezione attiva (" + exc + ")");
+                        scheduleNextRecheck();
+                    } else {
+                        startProbe(host);
+                    }
+                }
+            }
             return;
         }
         // Si controlla solo quando il tunnel deve essere acceso e WireGuard l'ha davvero acceso.
@@ -631,19 +718,115 @@ public class SwitchService extends Service {
     private void runKsCheck(final String host, final boolean recheck) {
         ksChecking = true;
         final int port = prefs.ksPort();
+        final boolean viaTunnel = prefs.ksViaTunnel();
         new Thread(new Runnable() { @Override public void run() {
-            final String skip = Gateway.skipReason(SwitchService.this);
-            final Gateway.Result r = skip != null ? null : Gateway.check(SwitchService.this, host, port);
+            String skip = null;
+            Gateway.Result r = null;
+            try {
+                skip = Gateway.skipReason(SwitchService.this);
+                if (skip == null) r = Gateway.check(SwitchService.this, host, port, viaTunnel);
+            } catch (RuntimeException e) {
+                // prima un errore qui lasciava ksChecking a true e il kill switch non controllava più nulla
+                r = new Gateway.Result(false, "errore nel controllo: " + e.getClass().getSimpleName());
+            }
+            final String fSkip = skip;
+            final Gateway.Result fr = r;
             handler.post(new Runnable() { @Override public void run() {
                 ksChecking = false;
-                if (running) onKsResult(host, recheck, skip, r);
+                if (running) onKsResult(host, recheck, fSkip, fr);
             }});
         }}).start();
     }
 
+    // Ricontrollo di un host interno (es. DNS locale): serve il tunnel acceso, quindi lo si accende per la prova.
+
+    private static final int KS_PROBE_ATTEMPTS = 3;
+    private static final long KS_PROBE_GAP_MS = 5000;
+    private boolean ksProbing;
+    private int ksProbeAttempt;
+    private String ksProbeHost;
+
+    private final Runnable probeStep = new Runnable() { @Override public void run() {
+        if (!running || !ksProbing) return;
+        if (prefs.ksTripped() == 0 || !ksProbeHost.equals(prefs.ksHost())) {
+            stopProbe();
+            return;
+        }
+        ksProbeAttempt++;
+        final String host = ksProbeHost;
+        final int port = prefs.ksPort();
+        ksChecking = true;
+        new Thread(new Runnable() { @Override public void run() {
+            String skip = null;
+            Gateway.Result r = null;
+            try {
+                skip = Gateway.skipReason(SwitchService.this);
+                if (skip == null) r = Gateway.check(SwitchService.this, host, port, true);
+            } catch (RuntimeException e) {
+                r = new Gateway.Result(false, "errore nel controllo: " + e.getClass().getSimpleName());
+            }
+            final String fSkip = skip;
+            final Gateway.Result fr = r;
+            handler.post(new Runnable() { @Override public void run() {
+                ksChecking = false;
+                if (running && ksProbing) onProbeResult(host, fSkip, fr);
+            }});
+        }}).start();
+    }};
+
+    private void startProbe(String host) {
+        ksProbing = true;
+        ksProbeAttempt = 0;
+        ksProbeHost = host;
+        prefs.log("Kill switch: ricontrollo di " + host + " a tunnel acceso (host interno)");
+        lastSent = null; // il kill switch aveva spento: si riaccende per la prova
+        send(true, "kill switch: prova dell'host interno");
+        setStatus("Kill switch: ricontrollo a tunnel acceso");
+        handler.postDelayed(probeStep, KS_GRACE_MS); // si aspetta l'handshake
+    }
+
+    private void stopProbe() {
+        if (!ksProbing) return;
+        ksProbing = false;
+        handler.removeCallbacks(probeStep);
+    }
+
+    private void onProbeResult(String host, String skip, Gateway.Result r) {
+        String time = now();
+        if (skip != null) {
+            prefs.setKsLast(time + " · ricontrollo sospeso: " + skip);
+            prefs.log("Kill switch: ricontrollo sospeso (" + skip + ")");
+            endProbeFailed();
+            return;
+        }
+        prefs.setKsLast(time + " · " + host + " (tunnel acceso, tentativo " + ksProbeAttempt + "): " + r.detail);
+        if (r.ok) {
+            stopProbe();
+            resumeFromKillSwitch("ricontrollo a tunnel acceso: " + r.detail);
+            return;
+        }
+        if (ksProbeAttempt < KS_PROBE_ATTEMPTS) {
+            handler.postDelayed(probeStep, KS_PROBE_GAP_MS);
+            return;
+        }
+        prefs.log("Kill switch: ricontrollo, " + host + " ancora non raggiungibile a tunnel acceso (" + r.detail
+                + "), tunnel di nuovo in pausa");
+        endProbeFailed();
+    }
+
+    private void endProbeFailed() {
+        stopProbe();
+        scheduleNextRecheck();
+        evaluate(); // kill switch ancora attivo: spegne di nuovo il tunnel
+    }
+
+    private static String now() {
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ITALY).format(new java.util.Date());
+    }
+
     private void onKsResult(String host, boolean recheck, String skip, Gateway.Result r) {
         if (!host.equals(prefs.ksHost())) return; // configurazione cambiata nel frattempo
-        String time = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ITALY).format(new java.util.Date());
+        String time = now();
         if (skip != null) {
             // nessuna informazione sul gateway: non si conta come fallimento
             ksFailSince = 0;

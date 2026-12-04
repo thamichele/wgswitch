@@ -15,7 +15,8 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Kill switch di emergenza: controlla se il gateway WireGuard (FQDN o IP pubblico) risponde.
+ * Kill switch di emergenza: controlla se il gateway WireGuard (FQDN o IP pubblico) oppure un host interno
+ * raggiungibile solo dal tunnel (es. il DNS locale) risponde.
  * Con una porta TCP impostata prova una connessione (anche "connessione rifiutata" vuol dire che l'host risponde),
  * se fallisce o senza porta usa il ping. Le chiamate sono bloccanti: vanno fatte fuori dal thread principale.
  */
@@ -53,6 +54,43 @@ final class Gateway {
         return s.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * true se l'host sembra interno, cioè raggiungibile solo dentro il tunnel: IP privati (10/8, 172.16/12,
+     * 192.168/16, 100.64/10 CGNAT, 169.254/16), IPv6 ULA/link-local, oppure nomi .lan .local .home.arpa .internal.
+     * Serve solo come valore iniziale dell'interruttore "Host raggiungibile solo dal tunnel".
+     */
+    static boolean looksInternal(String host) {
+        if (host == null || host.isEmpty()) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        if (h.endsWith(".lan") || h.endsWith(".local") || h.endsWith(".home.arpa") || h.endsWith(".internal")
+                || h.endsWith(".home") || h.indexOf('.') < 0 && h.indexOf(':') < 0) return true;
+        if (h.indexOf(':') >= 0) return h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80");
+        String[] p = h.split("\\.");
+        if (p.length != 4) return false;
+        int[] o = new int[4];
+        try {
+            for (int i = 0; i < 4; i++) {
+                o[i] = Integer.parseInt(p[i]);
+                if (o[i] < 0 || o[i] > 255) return false;
+            }
+        } catch (NumberFormatException e) {
+            return false; // è un nome, non un IP
+        }
+        return o[0] == 10 || (o[0] == 172 && o[1] >= 16 && o[1] <= 31) || (o[0] == 192 && o[1] == 168)
+                || (o[0] == 100 && o[1] >= 64 && o[1] <= 127) || (o[0] == 169 && o[1] == 254);
+    }
+
+    /** La rete VPN attiva, oppure null se il tunnel è spento. */
+    static Network vpnNetwork(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        if (cm == null) return null;
+        for (Network n : cm.getAllNetworks()) {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return n;
+        }
+        return null;
+    }
+
     /** Rete fisica (WiFi o dati) con internet verificato, oppure null se il telefono è senza connessione. */
     static Network underlyingNetwork(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
@@ -79,11 +117,29 @@ final class Gateway {
         return null;
     }
 
-    static Result check(Context c, String host, int port) {
+    /**
+     * viaTunnel = false: gateway pubblico, si controlla dalla rete fisica (vale anche a tunnel spento).
+     * viaTunnel = true: host interno (es. DNS locale), ha senso solo a tunnel acceso e si controlla dentro la VPN.
+     */
+    static Result check(Context c, String host, int port, boolean viaTunnel) {
+        try {
+            return checkUnsafe(c, host, port, viaTunnel);
+        } catch (RuntimeException e) {
+            // un errore inatteso non deve bloccare i controlli successivi
+            return new Result(false, "errore nel controllo: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private static Result checkUnsafe(Context c, String host, int port, boolean viaTunnel) {
         if (host == null || host.isEmpty()) return new Result(false, "gateway non impostato");
+        Network vpn = null;
+        if (viaTunnel) {
+            vpn = vpnNetwork(c);
+            if (vpn == null) return new Result(false, "tunnel spento: l'host interno si controlla solo a tunnel acceso");
+        }
         String tcpFail = null;
         if (port > 0) {
-            Result r = tcp(c, host, port);
+            Result r = viaTunnel ? tcpVpn(vpn, host, port) : tcp(c, host, port);
             if (r.ok) return r;
             tcpFail = r.detail;
         }
@@ -115,6 +171,22 @@ final class Gateway {
             return connect(s, InetAddress.getByName(host), port, "via VPN/rete attiva");
         } catch (IOException e) {
             return new Result(false, describe(e));
+        } finally {
+            closeQuietly(s);
+        }
+    }
+
+    /** Connessione TCP forzata dentro il tunnel (anche la risoluzione del nome passa dal DNS del tunnel). */
+    private static Result tcpVpn(Network vpn, String host, int port) {
+        Socket s = new Socket();
+        try {
+            InetAddress addr = vpn.getByName(host);
+            vpn.bindSocket(s);
+            return connect(s, addr, port, "dentro il tunnel");
+        } catch (IOException e) {
+            return new Result(false, describe(e));
+        } catch (SecurityException e) {
+            return new Result(false, "rete VPN non utilizzabile");
         } finally {
             closeQuietly(s);
         }

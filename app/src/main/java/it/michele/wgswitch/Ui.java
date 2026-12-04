@@ -23,38 +23,58 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 /**
- * Design "Arancio UI" (artifact "UI per le mie app"): grigi caldi, colore principale a scelta,
- * JetBrains Mono, pulsanti con raggio 4, card con raggio 12, spaziatura 4/8/12/16/24/32, icone a tratto 1.75.
+ * Design "Arancio UI" (artifact "UI per le mie app", direttive-ui.md): marca #fe4c10 o una delle cinque
+ * alternative, grigi caldi, font di sistema, pulsanti e campi con raggio 10, schede con raggio 20,
+ * spaziatura 4/8/12/16/24/32, testo sul pulsante pieno sempre da onSolid (mai bianco scritto a mano).
  */
 final class Ui {
 
-    /** Un colore principale della sezione "Modalità colori". */
+    /** Una marca ammessa (§1.1): rampa 50-600 e i tre ruoli ink, ink-strong e solid. */
     static final class Accent {
         final String id, name;
-        final int main, hover, text, soft, border, deep, light;
+        final int base, inkLight, inkDark, strongLight, strongDark, solid, onSolid, t50, t100, t200, t400, t600;
 
-        Accent(String id, String name, int main, int hover, int text, int soft, int border, int deep, int light) {
+        Accent(String id, String name, int base, int inkLight, int inkDark, int strongLight, int strongDark,
+               int solid, int onSolid, int t50, int t100, int t200, int t400, int t600) {
             this.id = id;
             this.name = name;
-            this.main = main;
-            this.hover = hover;
-            this.text = text;
-            this.soft = soft;
-            this.border = border;
-            this.deep = deep;
-            this.light = light;
+            this.base = base;
+            this.inkLight = inkLight;
+            this.inkDark = inkDark;
+            this.strongLight = strongLight;
+            this.strongDark = strongDark;
+            this.solid = solid;
+            this.onSolid = onSolid;
+            this.t50 = t50;
+            this.t100 = t100;
+            this.t200 = t200;
+            this.t400 = t400;
+            this.t600 = t600;
+        }
+
+        /** Codice esadecimale del 500, mostrato accanto al nome (il colore da solo non è un'informazione). */
+        String hex() {
+            return String.format(java.util.Locale.ROOT, "#%06x", base & 0xFFFFFF);
         }
     }
 
     static final String DEFAULT_ACCENT = "arancio";
 
+    private static final int ON_DARK = 0xFF1A1512;
+
     static final Accent[] ACCENTS = {
-            new Accent("arancio", "Arancio", 0xFFD96D00, 0xFFE87B12, 0xFFF08A2A, 0xFFF5A04F, 0xFF6B4214, 0xFF36230F, 0xFFA85400),
-            new Accent("viola", "Viola", 0xFF9D6BFF, 0xFFAB80FF, 0xFFB48CFF, 0xFFC4A3FF, 0xFF4A3577, 0xFF261E3A, 0xFF6D3FD9),
-            new Accent("rosso", "Rosso", 0xFFEC5A5A, 0xFFF06B6B, 0xFFF27C7C, 0xFFF59A9A, 0xFF6E2A2A, 0xFF3A1F1F, 0xFFC42B2B),
-            new Accent("giallo", "Giallo", 0xFFE5B000, 0xFFF0BE1A, 0xFFF2C230, 0xFFF5D060, 0xFF6B5410, 0xFF332A0F, 0xFF8A6A00),
-            new Accent("blu", "Blu", 0xFF4A90FF, 0xFF5C9BFF, 0xFF6BA6FF, 0xFF8AB8FF, 0xFF24426E, 0xFF17253A, 0xFF1F5FCC),
-            new Accent("verde", "Verde", 0xFF2FB36B, 0xFF3CC07A, 0xFF4FCB87, 0xFF6FD69E, 0xFF1F5A3A, 0xFF15291F, 0xFF1A7F48),
+            new Accent("arancio", "Arancio", 0xFFFE4C10, 0xFFD63A05, 0xFFFF7A4D, 0xFFB02D05, 0xFFFF7A4D,
+                    0xFFD63A05, 0xFFFFFFFF, 0xFFFFF3EE, 0xFFFFE1D4, 0xFFFFC0A6, 0xFFFF7043, 0xFFDB3A06),
+            new Accent("viola", "Viola", 0xFF6F00FF, 0xFF6F00FF, 0xFFA35CFF, 0xFF4800A6, 0xFFC08FFF,
+                    0xFF6F00FF, 0xFFFFFFFF, 0xFFE8D6FF, 0xFFD7B8FF, 0xFFC08FFF, 0xFF8C33FF, 0xFF5B00D1),
+            new Accent("rosso", "Rosso", 0xFFF80000, 0xFFCA0000, 0xFFFF5555, 0xFF9F0000, 0xFFFF8888,
+                    0xFFCA0000, 0xFFFFFFFF, 0xFFFFCFCF, 0xFFFFB1B1, 0xFFFF8888, 0xFFFF2C2C, 0xFFCA0000),
+            new Accent("giallo", "Giallo", 0xFFF5B800, 0xFF8A6700, 0xFFFFD452, 0xFF785A00, 0xFFFFD452,
+                    0xFFF5B800, ON_DARK, 0xFFFFF2CC, 0xFFFFEBAE, 0xFFFFE185, 0xFFFFCA29, 0xFFC79600),
+            new Accent("blu", "Blu", 0xFF3D8BFF, 0xFF005BE3, 0xFF99C2FF, 0xFF005BE3, 0xFFCCE0FF,
+                    0xFF005BE3, 0xFFFFFFFF, 0xFFF0F6FF, 0xFFE0EDFF, 0xFFCCE0FF, 0xFF66A4FF, 0xFF0F70FF),
+            new Accent("verde", "Verde", 0xFF1FC46E, 0xFF137743, 0xFF5AE59C, 0xFF137743, 0xFF86ECB7,
+                    0xFF1FC46E, ON_DARK, 0xFFC4F6DC, 0xFFA9F1CC, 0xFF86ECB7, 0xFF37DF87, 0xFF199C58),
     };
 
     static Accent accent(String id) {
@@ -70,7 +90,7 @@ final class Ui {
     /** Colore principale per le notifiche. */
     static int notificationColor(Context c) {
         Accent a = accent(new Prefs(c).accent());
-        return isDark(c) ? a.main : a.light;
+        return isDark(c) ? a.inkDark : a.inkLight;
     }
 
     static int alpha(int color, float a) {
@@ -83,46 +103,52 @@ final class Ui {
     final boolean dark;
     final Accent a;
     final int bg, panel, raised, border, fieldBorder, text, text2, disabled;
-    /** fill = pulsante pieno, onFill = testo sopra, fg = testo e link nel colore principale. */
+    /** fill = pulsante pieno (brand-solid), onFill = testo sopra (on-solid), fg = brand-ink, soft = brand-ink-strong. */
     final int fill, onFill, fg, soft, deep, deepBorder;
     final int okFg, okBg, errFg, errBg, errBorder, dangerBg, warnFg, warnBg;
-    final Typeface regular, medium, semibold;
+    final Typeface regular, medium, semibold, mono;
 
     Ui(Context c, String accentId) {
         this.c = c;
         dark = isDark(c);
         a = accent(accentId);
+        // brand-solid e on-solid non cambiano tra chiaro e scuro (§9.1)
+        fill = a.solid; onFill = a.onSolid;
         if (dark) {
-            bg = 0xFF1C1B1A; panel = 0xFF252422; raised = 0xFF2E2C2A; border = 0xFF3A3734;
-            fieldBorder = 0xFF45413D; text = 0xFFEDEAE3; text2 = 0xFFA39E95; disabled = 0xFF77726A;
-            fill = a.main; onFill = 0xFF1C1B1A; fg = a.text; soft = a.soft; deep = a.deep; deepBorder = a.border;
-            okFg = 0xFF6CC4B6; okBg = alpha(0xFF5DB3A6, 0.16f);
-            errFg = 0xFFF0948A; errBg = alpha(0xFFE07368, 0.16f); errBorder = 0xFF6B3631; dangerBg = 0xFF3A2523;
-            warnFg = 0xFFE8C35A; warnBg = alpha(0xFFE0B840, 0.16f);
+            bg = 0xFF12100F; panel = 0xFF1A1614; raised = 0xFF221C19; border = 0xFF332B27;
+            fieldBorder = 0xFF453A34; text = 0xFFF6F1EE; text2 = 0xFFB9ACA4; disabled = 0xFF8A7D76;
+            fg = a.inkDark; soft = a.strongDark;
+            deep = alpha(a.base, 0.14f); deepBorder = alpha(a.base, 0.28f);
+            okFg = 0xFF4EC98A; okBg = alpha(0xFF4EC98A, 0.14f);
+            errFg = 0xFFFF6B57; errBg = alpha(0xFFFF6B57, 0.14f); errBorder = alpha(0xFFFF6B57, 0.30f);
+            dangerBg = alpha(0xFFFF6B57, 0.10f);
+            warnFg = 0xFFE0A63A; warnBg = alpha(0xFFE0A63A, 0.14f);
         } else {
-            bg = 0xFFF6F4EF; panel = 0xFFFFFFFF; raised = 0xFFEFECE6; border = 0xFFDDD8CF;
-            fieldBorder = 0xFFDDD8CF; text = 0xFF22201D; text2 = 0xFF6B665E; disabled = 0xFFA39E95;
-            fill = a.light; onFill = 0xFFFFFFFF; fg = a.light; soft = a.light;
-            deep = alpha(a.light, 0.10f); deepBorder = alpha(a.light, 0.30f);
-            okFg = 0xFF1F6B60; okBg = 0xFFDDF0EC;
-            errFg = 0xFFA8362B; errBg = 0xFFF8E1DE; errBorder = alpha(0xFFA8362B, 0.30f); dangerBg = 0xFFF8E1DE;
-            warnFg = 0xFF7A3E00; warnBg = 0xFFF6E3CC;
+            bg = 0xFFFDFBFA; panel = 0xFFFFFFFF; raised = 0xFFF7F2EF; border = 0xFFE8DED8;
+            fieldBorder = 0xFFD6C8C0; text = 0xFF1A1512; text2 = 0xFF5C5049; disabled = 0xFF8B7D75;
+            fg = a.inkLight; soft = a.strongLight;
+            deep = a.t50; deepBorder = a.t100;
+            okFg = 0xFF1F7A4D; okBg = alpha(0xFF1F7A4D, 0.10f);
+            errFg = 0xFFC02A1B; errBg = alpha(0xFFC02A1B, 0.08f); errBorder = alpha(0xFFC02A1B, 0.30f);
+            dangerBg = alpha(0xFFC02A1B, 0.06f);
+            warnFg = 0xFFA86A00; warnBg = alpha(0xFFA86A00, 0.10f);
         }
-        regular = font(R.font.jetbrains_mono_regular);
-        medium = font(R.font.jetbrains_mono_medium);
-        semibold = font(R.font.jetbrains_mono_semibold);
-    }
-
-    private Typeface font(int res) {
-        try {
-            return c.getResources().getFont(res);
-        } catch (RuntimeException e) {
-            return Typeface.MONOSPACE;
-        }
+        // font di sistema (§12.8): niente font incorporati
+        regular = Typeface.create("sans-serif", Typeface.NORMAL);
+        medium = Typeface.create(Typeface.SANS_SERIF, 500, false);
+        semibold = Typeface.create(Typeface.SANS_SERIF, 600, false);
+        mono = Typeface.MONOSPACE;
     }
 
     int dp(float v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
+    }
+
+    /** Segno dell'app: gradiente di marca 400 → 600 (come .logo__mark del kit). */
+    GradientDrawable mark(float radiusDp) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{a.t400, a.t600});
+        d.setCornerRadius(dp(radiusDp));
+        return d;
     }
 
     GradientDrawable rect(int fillColor, int strokeColor, float radiusDp) {
@@ -135,7 +161,7 @@ final class Ui {
 
     private Drawable ripple(Drawable content, int fgColor) {
         // la maschera esplicita rende visibile l'effetto anche sui pulsanti senza fondo
-        return new RippleDrawable(ColorStateList.valueOf(alpha(fgColor, 0.18f)), content, rect(0xFFFFFFFF, 0, 4));
+        return new RippleDrawable(ColorStateList.valueOf(alpha(fgColor, 0.18f)), content, rect(0xFFFFFFFF, 0, 10));
     }
 
     Drawable icon(int res, int color, int sizeDp) {
@@ -175,10 +201,10 @@ final class Ui {
         return new FlowLayout(c, dp(8), dp(8));
     }
 
-    /** Card: pannello, bordo, raggio 12, con il titolo di sezione in maiuscoletto. */
+    /** Scheda: superficie, bordo, raggio 20, con il titolo di sezione in maiuscoletto. */
     LinearLayout card(String title) {
         LinearLayout l = column(12);
-        l.setBackground(rect(panel, border, 12));
+        l.setBackground(rect(panel, border, 20));
         l.setPadding(dp(16), dp(16), dp(16), dp(16));
         if (title != null) l.addView(heading(title));
         return l;
@@ -193,35 +219,35 @@ final class Ui {
         t.setTextColor(color);
         t.setTypeface(tf);
         t.setIncludeFontPadding(false);
-        t.setLineSpacing(0, 1.35f);
+        t.setLineSpacing(0, 1.4f);
         return t;
     }
 
     TextView title(String s) {
-        TextView t = text(s, 26, text, semibold);
+        TextView t = text(s, 24, text, semibold);
         t.setLetterSpacing(-0.02f);
         return t;
     }
 
     TextView heading(String s) {
-        TextView t = text(s.toUpperCase(java.util.Locale.ITALIAN), 13, text2, semibold);
-        t.setLetterSpacing(0.08f);
+        TextView t = text(s.toUpperCase(java.util.Locale.ITALIAN), 12, text2, semibold);
+        t.setLetterSpacing(0.06f);
         t.setAccessibilityHeading(true);
         return t;
     }
 
     TextView body(String s) {
-        return text(s, 15, text, regular);
+        return text(s, 16, text, regular);
     }
 
     TextView hint(String s) {
-        TextView t = text(s, 13, text2, regular);
+        TextView t = text(s, 14, text2, regular);
         t.setLineSpacing(0, 1.5f);
         return t;
     }
 
     TextView label(String s) {
-        return text(s, 13, text, medium);
+        return text(s, 13, text2, semibold);
     }
 
     /** Etichetta a pillola (stati: ok teal, errore rosa, avviso ambra; categoria: colore principale). */
@@ -229,6 +255,7 @@ final class Ui {
         TextView t = text(s, 12, fgColor, medium);
         t.setLineSpacing(0, 1f);
         t.setPadding(dp(10), dp(4), dp(10), dp(4));
+        t.setGravity(Gravity.CENTER);
         t.setBackground(rect(bgColor, 0, 999));
         return t;
     }
@@ -254,17 +281,18 @@ final class Ui {
         int fgColor, bgColor, strokeColor;
         switch (kind) {
             case PRIMARY: fgColor = onFill; bgColor = fill; strokeColor = 0; break;
-            case GHOST: fgColor = text; bgColor = 0; strokeColor = 0; break;
-            case DANGER: fgColor = errFg; bgColor = dangerBg; strokeColor = errBorder; break;
+            case GHOST: fgColor = fg; bgColor = 0; strokeColor = 0; break;
+            case DANGER: fgColor = 0xFFFFFFFF; bgColor = 0xFFC02A1B; strokeColor = 0; break; // --err pieno, testo bianco
             case TONAL: fgColor = fg; bgColor = deep; strokeColor = deepBorder; break;
-            default: fgColor = text; bgColor = dark ? raised : panel; strokeColor = dark ? fieldBorder : border; break;
+            default: fgColor = text; bgColor = panel; strokeColor = fieldBorder; break;
         }
-        TextView b = text(label, 14, fgColor, kind == PRIMARY ? semibold : medium);
-        b.setLineSpacing(0, 1f);
+        TextView b = text(label, 15, fgColor, semibold);
+        b.setLineSpacing(0, 1.2f);
         b.setGravity(Gravity.CENTER);
-        b.setMinHeight(dp(44));
-        b.setPadding(dp(iconRes != 0 ? 14 : 16), 0, dp(16), 0);
-        b.setBackground(ripple(rect(bgColor, strokeColor, 4), fgColor));
+        b.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        b.setMinHeight(dp(48));
+        b.setPadding(dp(iconRes != 0 ? 16 : 20), dp(10), dp(20), dp(10));
+        b.setBackground(ripple(rect(bgColor, strokeColor, 10), fgColor));
         if (iconRes != 0) {
             b.setCompoundDrawablesRelative(icon(iconRes, fgColor, 18), null, null, null);
             b.setCompoundDrawablePadding(dp(8));
@@ -284,15 +312,15 @@ final class Ui {
 
     /** Pulsante di scelta del colore principale: quadratino colore + nome, anello quando selezionato. */
     TextView swatch(final Accent opt, boolean selected, View.OnClickListener onClick) {
-        int main = dark ? opt.main : opt.light;
+        int main = opt.base;
         TextView b = text(opt.name, 14, text, medium);
-        b.setLineSpacing(0, 1f);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setMinHeight(dp(44));
-        b.setPadding(dp(10), 0, dp(14), 0);
+        b.setLineSpacing(0, 1.2f);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(48));
+        b.setPadding(dp(12), 0, dp(16), 0);
         b.setBackground(ripple(rect(selected ? alpha(main, 0.12f) : panel,
-                selected ? main : border, 4), text));
-        GradientDrawable sw = rect(main, 0, 4);
+                selected ? (dark ? opt.inkDark : opt.inkLight) : border, 10), text));
+        GradientDrawable sw = rect(main, 0, 999);
         sw.setSize(dp(22), dp(22));
         sw.setBounds(0, 0, dp(22), dp(22));
         b.setCompoundDrawablesRelative(sw, null, null, null);
@@ -300,34 +328,34 @@ final class Ui {
         b.setClickable(true);
         b.setFocusable(true);
         b.setSelected(selected);
-        b.setContentDescription("Colore " + opt.name + (selected ? ", selezionato" : ""));
+        b.setContentDescription("Colore " + opt.name + " " + opt.hex() + (selected ? ", selezionato" : ""));
         b.setOnClickListener(onClick);
         return b;
     }
 
     // ---- Controlli ----
 
-    /** Interruttore 38×22 del kit: binario nel colore principale, pallino scuro. */
+    /** Interruttore 44×26 del kit: binario brand-ink quando acceso, line-strong quando spento, pallino bianco. */
     Switch toggle(String label, boolean checked, CompoundButton.OnCheckedChangeListener l) {
         Switch s = new Switch(c);
         s.setText(label);
-        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         s.setTextColor(text);
         s.setTypeface(regular);
         s.setMinHeight(dp(48));
         s.setSwitchPadding(dp(16));
 
         StateListDrawable thumb = new StateListDrawable();
-        thumb.addState(new int[]{android.R.attr.state_checked}, knob(onFill));
-        thumb.addState(new int[]{}, knob(dark ? text2 : 0xFFFFFFFF));
+        thumb.addState(new int[]{android.R.attr.state_checked}, knob(0xFFFFFFFF));
+        thumb.addState(new int[]{}, knob(0xFFFFFFFF));
         StateListDrawable track = new StateListDrawable();
-        track.addState(new int[]{android.R.attr.state_checked}, pill(fill, 0));
-        track.addState(new int[]{}, pill(dark ? border : 0xFFC9C3B8, 0));
+        track.addState(new int[]{android.R.attr.state_checked}, pill(fg, 0));
+        track.addState(new int[]{}, pill(fieldBorder, 0));
         s.setThumbDrawable(thumb);
         s.setTrackDrawable(track);
         s.setThumbTintList(null);
         s.setTrackTintList(null);
-        s.setSwitchMinWidth(dp(38));
+        s.setSwitchMinWidth(dp(44));
         s.setShowText(false);
         s.setChecked(checked);
         s.setOnCheckedChangeListener(l);
@@ -338,40 +366,40 @@ final class Ui {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(color);
-        d.setSize(dp(16), dp(16));
+        d.setSize(dp(20), dp(20));
         return new InsetDrawable(d, dp(3));
     }
 
     private Drawable pill(int color, int stroke) {
-        GradientDrawable d = rect(color, stroke, 11);
-        d.setSize(dp(38), dp(22));
+        GradientDrawable d = rect(color, stroke, 13);
+        d.setSize(dp(44), dp(26));
         return d;
     }
 
     CheckBox check(String label, boolean checked, CompoundButton.OnCheckedChangeListener l) {
         CheckBox cb = new CheckBox(c);
         cb.setText(label);
-        cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         cb.setTextColor(text);
         cb.setTypeface(regular);
-        cb.setMinHeight(dp(44));
+        cb.setMinHeight(dp(48));
         cb.setButtonTintList(new ColorStateList(
-                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{fill, text2}));
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{fg, text2}));
         cb.setChecked(checked);
         cb.setOnCheckedChangeListener(l);
         return cb;
     }
 
-    /** Campo: fondo pagina, bordo, raggio 4; a fuoco bordo nel colore principale e alone di 3 dp. */
+    /** Campo: superficie, bordo line-strong, raggio 10, testo 16; a fuoco bordo di marca e alone di 3 dp al 18%. */
     EditText field(String value, String hintText) {
         EditText e = new EditText(c);
         e.setText(value);
         e.setHint(hintText);
         e.setSingleLine();
         e.setEllipsize(TextUtils.TruncateAt.END);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         e.setTextColor(text);
-        e.setHintTextColor(text2);
+        e.setHintTextColor(disabled);
         e.setTypeface(regular);
         e.setHighlightColor(alpha(fill, 0.30f));
         GradientDrawable cursor = new GradientDrawable();
@@ -379,15 +407,15 @@ final class Ui {
         cursor.setSize(dp(2), 0);
         e.setTextCursorDrawable(cursor);
         int ring = dp(3);
-        int fieldBg = dark ? bg : 0xFFFFFFFF;
+        int fieldBg = panel;
         StateListDrawable d = new StateListDrawable();
         LayerDrawable focused = new LayerDrawable(new Drawable[]{
-                rect(alpha(fill, 0.22f), 0, 7), new InsetDrawable(rect(fieldBg, fill, 4), ring)});
+                rect(alpha(a.base, 0.18f), 0, 13), new InsetDrawable(rect(fieldBg, a.base, 10), ring)});
         d.addState(new int[]{android.R.attr.state_focused}, focused);
-        d.addState(new int[]{}, new InsetDrawable(rect(fieldBg, fieldBorder, 4), ring));
+        d.addState(new int[]{}, new InsetDrawable(rect(fieldBg, fieldBorder, 10), ring));
         e.setBackground(d);
-        e.setPadding(dp(12) + ring, ring, dp(12) + ring, ring);
-        e.setMinHeight(dp(44) + 2 * ring);
+        e.setPadding(dp(14) + ring, ring, dp(14) + ring, ring);
+        e.setMinHeight(dp(48) + 2 * ring);
         return e;
     }
 
@@ -405,7 +433,7 @@ final class Ui {
     LinearLayout callout(String titleText, String bodyText) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setBackground(rect(deep, deepBorder, 10));
+        l.setBackground(rect(deep, deepBorder, 14));
         l.setPadding(dp(16), dp(14), dp(16), dp(14));
         ImageView ic = image(R.drawable.ic_alert, fg, 20);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(20), dp(20));
@@ -413,7 +441,7 @@ final class Ui {
         lp.topMargin = dp(1);
         l.addView(ic, lp);
         LinearLayout txt = column(2);
-        txt.addView(text(titleText, 14, text, semibold));
+        txt.addView(text(titleText, 16, text, semibold));
         if (bodyText != null) txt.addView(hint(bodyText));
         l.addView(txt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         return l;
