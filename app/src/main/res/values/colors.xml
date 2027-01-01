@@ -3,7 +3,7 @@
     <!-- Arancio UI, tema chiaro: i colori del codice sono in Ui.java -->
     <color name="bg">#FDFBFA</color>
     <color name="accent">#D63A05</color>
-    <!-- fondo dell'icona, sempre scuro (specifica "Icone delle app") -->
-    <color name="launcher_bg">#1C1B1A</color>
+    <!-- fondo dell'icona: colore della marca, uguale in chiaro e scuro (direttive UI §12.10) -->
+    <color name="launcher_bg">#FE4C10</color>
     <bool name="light_bars">true</bool>
 </resources>

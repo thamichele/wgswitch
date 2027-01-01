@@ -108,7 +108,12 @@ final class Health {
         if (lm != null && !lm.isLocationEnabled()) p.add("geolocalizzazione spenta: non legge il nome del WiFi");
         if (!granted(c, Manifest.permission.POST_NOTIFICATIONS)) p.add("notifiche non consentite: non può avvisarti");
         if (SwitchService.ssidUnreadable) p.add("il nome della rete WiFi attuale non è leggibile");
-        if (SwitchService.wireguardNotResponding) p.add("WireGuard non ha eseguito l'ultimo comando");
+        String name = new Prefs(c).tunnel();
+        if (!name.isEmpty() && WireGuard.nameProblem(name) != null) p.add(WireGuard.nameProblem(name));
+        if (SwitchService.wireguardNotResponding)
+            p.add("WireGuard ha ignorato l'ultimo comando: di solito il nome \"" + name + "\" non è identico a quello "
+                    + "in WireGuard (maiuscole comprese), \"Consenti app di controllo remoto\" è spento o la configurazione del tunnel ha un errore "
+                    + "(prova ad accenderlo a mano in WireGuard)");
         return p;
     }
 
