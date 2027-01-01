@@ -112,7 +112,8 @@ final class Health {
         if (!name.isEmpty() && WireGuard.nameProblem(name) != null) p.add(WireGuard.nameProblem(name));
         if (SwitchService.wireguardNotResponding)
             p.add("WireGuard ha ignorato l'ultimo comando: di solito il nome \"" + name + "\" non è identico a quello "
-                    + "in WireGuard (maiuscole comprese) o \"Consenti app di controllo remoto\" è spento");
+                    + "in WireGuard (maiuscole comprese), \"Consenti app di controllo remoto\" è spento o la configurazione del tunnel ha un errore "
+                    + "(prova ad accenderlo a mano in WireGuard)");
         return p;
     }
 

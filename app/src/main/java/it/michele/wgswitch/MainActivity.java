@@ -609,7 +609,8 @@ public class MainActivity extends Activity {
             } else {
                 msg = "WireGuard ha ignorato il comando: la VPN è ancora " + (vpn ? "accesa" : "spenta") + ". "
                         + "Di solito il nome \"" + name + "\" non è identico a quello in WireGuard (maiuscole comprese) "
-                        + "oppure \"Consenti app di controllo remoto\" è spento.";
+                        + "oppure \"Consenti app di controllo remoto\" è spento, o la configurazione del tunnel ha un errore: "
+                        + "prova ad accenderlo a mano in WireGuard.";
             }
             prefs.log("Test manuale: " + msg);
             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
