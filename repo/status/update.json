@@ -4,20 +4,20 @@
   "apksigner": "/usr/bin/apksigner",
   "archivePolicy0": [],
   "commandLine": [
-    "/root/fdv/bin/fdroid update",
+    "/tmp/fdv/bin/fdroid update",
     "--pretty"
   ],
   "disabled": [],
-  "endTimestamp": 1796393261683,
+  "endTimestamp": 1798826769845,
   "failedBuilds": {},
   "fdroiddata": {
-    "commitId": "ae63bb9ceeb356823941bac69020e894599cb05e",
+    "commitId": "690cc86330cb6c657f514cf8d01c5057c78a6f0b",
     "isDirty": false,
     "modifiedFiles": [],
     "untrackedFiles": [
       "config.yml",
       "icon.png",
-      "repo/wgswitch-2.5.0.apk"
+      "repo/wgswitch-2.6.0.apk"
     ]
   },
   "jarsigner": "/usr/lib/jvm/java-21-openjdk-amd64/bin/jarsigner",
@@ -32,17 +32,17 @@
     "it.michele.wgswitch"
   ],
   "stages": {
-    "archive_old_apks archive": 1796393256238,
-    "delete_disabled_builds": 1796393254329,
-    "index.make archive": 1796393256240,
-    "index.make repo": 1796393259243,
-    "prepare_apps archive": 1796393256239,
-    "prepare_apps repo": 1796393259241,
-    "process_apks": 1796393254329,
-    "read_added_date_from_all_apks": 1796393256238,
-    "remove_apks": 1796393255823,
-    "scan_repo_files": 1796393255823
+    "archive_old_apks archive": 1798826764649,
+    "delete_disabled_builds": 1798826762999,
+    "index.make archive": 1798826764651,
+    "index.make repo": 1798826767413,
+    "prepare_apps archive": 1798826764650,
+    "prepare_apps repo": 1798826767412,
+    "process_apks": 1798826762999,
+    "read_added_date_from_all_apks": 1798826764649,
+    "remove_apks": 1798826764137,
+    "scan_repo_files": 1798826764137
   },
-  "startTimestamp": 1796393254000,
+  "startTimestamp": 1798826762000,
   "subcommand": "update"
 }
