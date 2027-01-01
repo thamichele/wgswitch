@@ -74,10 +74,19 @@ public class MainActivity extends Activity {
         Watchdog.schedule(this);
         Watchdog.check(this, "apertura app");
         build();
+        root.postDelayed(liveTick, LIVE_TICK_MS);
     }
+
+    private static final long LIVE_TICK_MS = 3000;
+    /** Lo stato reale della VPN cambia senza che cambino le preferenze: si ricontrolla ogni 3 s a schermo acceso. */
+    private final Runnable liveTick = new Runnable() { @Override public void run() {
+        refreshLive();
+        root.postDelayed(this, LIVE_TICK_MS);
+    }};
 
     @Override
     protected void onPause() {
+        root.removeCallbacks(liveTick);
         prefs.sp.unregisterOnSharedPreferenceChangeListener(listener);
         super.onPause();
     }
@@ -121,12 +130,21 @@ public class MainActivity extends Activity {
     private void refreshLive() {
         if (statusView == null) return;
         String status = SwitchService.running ? prefs.status() : "Servizio fermo";
-        statusView.setText(status);
+        boolean vpn = Health.vpnActive(this);
+        // Lo stato del servizio dice cosa è stato chiesto a WireGuard: qui si mostra anche cosa è successo davvero.
+        boolean wantOn = status.startsWith("Tunnel ON") || status.startsWith("Kill switch: ricontrollo");
+        boolean wantOff = status.startsWith("Tunnel OFF") || status.startsWith("Tunnel in pausa");
+        statusView.setText(SwitchService.running && wantOn && !vpn ? "Tunnel da accendere · VPN spenta"
+                : SwitchService.running && wantOff && vpn ? "Tunnel da spegnere · VPN accesa" : status);
         if (SwitchService.running) ui.styleChip(serviceChip, "Servizio attivo", ui.okFg, ui.okBg);
         else ui.styleChip(serviceChip, "Servizio fermo", ui.errFg, ui.errBg);
         tunnelChip.setVisibility(View.VISIBLE);
         if (!SwitchService.running) {
             tunnelChip.setVisibility(View.GONE);
+        } else if (wantOn && !vpn) {
+            ui.styleChip(tunnelChip, "VPN spenta", ui.errFg, ui.errBg);
+        } else if (wantOff && vpn) {
+            ui.styleChip(tunnelChip, "VPN ancora accesa", ui.warnFg, ui.warnBg);
         } else if (status.startsWith("Tunnel ON")) {
             ui.styleChip(tunnelChip, "Tunnel acceso", ui.okFg, ui.okBg);
         } else if (status.startsWith("Tunnel in pausa")) {
@@ -173,7 +191,7 @@ public class MainActivity extends Activity {
         if (!missing.isEmpty()) {
             StringBuilder sb = new StringBuilder();
             for (String m : missing) sb.append(sb.length() == 0 ? "" : "\n").append("• ").append(m);
-            cur.addView(ui.callout("Mancano permessi o impostazioni", sb.toString()));
+            cur.addView(ui.callout("Da controllare", sb.toString()));
         }
         cur.addView(ui.label("Cosa vede l'app adesso"));
         List<String> ssids = SwitchService.currentSsids;
@@ -281,8 +299,17 @@ public class MainActivity extends Activity {
     private void buildTunnel() {
         section("Tunnel WireGuard");
         final EditText name = ui.field(prefs.tunnel(), "es. casa");
-        cur.addView(ui.labeled("Nome del tunnel", name, "Il nome esatto del tunnel come appare nell'app WireGuard."));
+        // niente correttore né maiuscole automatiche: WireGuard cerca il nome identico, maiuscole comprese
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        cur.addView(ui.labeled("Nome del tunnel", name, "Identico a come appare nell'app WireGuard, maiuscole comprese. "
+                + "Il modo più sicuro è copiarlo da WireGuard e incollarlo qui."));
         buttons(ui.button(Ui.PRIMARY, "Salva", R.drawable.ic_check, new View.OnClickListener() { @Override public void onClick(View v) {
+                    String problem = WireGuard.nameProblem(name.getText().toString());
+                    if (problem != null) {
+                        toast(problem);
+                        return;
+                    }
                     prefs.setTunnel(name.getText().toString());
                     toast("Tunnel salvato");
                 }}),
@@ -560,19 +587,37 @@ public class MainActivity extends Activity {
 
     // ---- Azioni ----
 
-    private void test(String tunnel, boolean up) {
-        if (tunnel.trim().isEmpty()) {
-            toast("Scrivi il nome del tunnel");
+    private void test(String tunnel, final boolean up) {
+        String problem = WireGuard.nameProblem(tunnel);
+        if (problem != null) {
+            toast(problem);
             return;
         }
         if (!WireGuard.permissionGranted(this)) {
             toast("Concedi prima il controllo di WireGuard");
             return;
         }
-        WireGuard.setTunnel(this, tunnel.trim(), up);
-        prefs.log("Test manuale: tunnel " + (up ? "ACCESO" : "SPENTO"));
-        toast("Comando inviato a WireGuard");
+        final String name = tunnel.trim();
+        WireGuard.setTunnel(this, name, up);
+        prefs.log("Test manuale: tunnel \"" + name + "\" " + (up ? "ACCESO" : "SPENTO"));
+        toast("Comando inviato a WireGuard, controllo tra " + TEST_CHECK_S + " secondi");
+        root.postDelayed(new Runnable() { @Override public void run() {
+            boolean vpn = Health.vpnActive(MainActivity.this);
+            String msg;
+            if (vpn == up) {
+                msg = "Test riuscito: VPN " + (up ? "accesa" : "spenta");
+            } else {
+                msg = "WireGuard ha ignorato il comando: la VPN è ancora " + (vpn ? "accesa" : "spenta") + ". "
+                        + "Di solito il nome \"" + name + "\" non è identico a quello in WireGuard (maiuscole comprese) "
+                        + "oppure \"Consenti app di controllo remoto\" è spento.";
+            }
+            prefs.log("Test manuale: " + msg);
+            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+            refreshLive();
+        }}, TEST_CHECK_S * 1000L);
     }
+
+    private static final int TEST_CHECK_S = 6;
 
     private void addSsid(String s) {
         Set<String> cur = prefs.ssids();

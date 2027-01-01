@@ -568,7 +568,7 @@ public class SwitchService extends Service {
             ksFails = 0;
             ksUpAt = SystemClock.elapsedRealtime();
         }
-        prefs.log((up ? "Tunnel ACCESO" : "Tunnel SPENTO") + " (" + why + ")");
+        prefs.log((up ? "Tunnel ACCESO" : "Tunnel SPENTO") + " \"" + prefs.tunnel() + "\" (" + why + ")");
         scheduleVerify(up, false);
     }
 
@@ -594,10 +594,12 @@ public class SwitchService extends Service {
                 scheduleVerify(up, true);
             } else {
                 wireguardNotResponding = true;
-                prefs.log("ATTENZIONE: WireGuard non esegue i comandi (VPN " + state + "). Controlla il nome del tunnel, "
+                prefs.log("ATTENZIONE: WireGuard non esegue i comandi (VPN " + state + "). Controlla che il nome \"" + prefs.tunnel()
+                        + "\" sia identico a quello in WireGuard (maiuscole comprese), "
                         + "\"Consenti app di controllo remoto\" e che WireGuard non sia in sospensione");
                 Health.alert(SwitchService.this, "WireGuard non ha " + (up ? "acceso" : "spento") + " il tunnel. "
-                        + "Controlla il nome del tunnel e che l'app WireGuard non sia in sospensione (Batteria: Senza restrizioni).");
+                        + "Controlla che il nome del tunnel sia identico a quello in WireGuard (maiuscole comprese) e che l'app WireGuard "
+                        + "non sia in sospensione (Batteria: Senza restrizioni).");
             }
         }};
         handler.postDelayed(pendingVerify, VERIFY_DELAY_S * 1000L);
